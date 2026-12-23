@@ -187,6 +187,13 @@ nitpick_ignore = [
     ("py:class", "Logger"),
 ]
 
+autodoc_type_aliases = {
+    "polars.dataframe.frame.DataFrame": "polars.DataFrame",
+    "polars.lazyframe.frame.LazyFrame": "polars.LazyFrame",
+    "polars.series.series.Series": "polars.Series",
+    "polars.expr.expr.Expr": "polars.Expr",
+}
+
 
 def run_apidoc(_):
     """Runs sphinx-apidoc when building the documentation.
