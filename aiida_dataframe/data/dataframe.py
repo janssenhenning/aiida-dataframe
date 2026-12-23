@@ -132,7 +132,7 @@ class PandasFrameData(SinglefileData):
                 keys = {key.split("/")[1] for key in store if key.split("/")[1]}
                 if len(keys) != 1:
                     raise ValueError(
-                        f"Expected exactly one key in the stored HDF5 file, but found {len(store.keys())} keys: {store.keys()}"
+                        f"Expected exactly one key in the stored HDF5 file, but found {len(store.keys())} keys."
                     )
                 group_key = keys.pop()
                 return pd.read_hdf(store, key=group_key)

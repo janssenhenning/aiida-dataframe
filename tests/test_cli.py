@@ -22,7 +22,7 @@ pandas_2_xfail = pytest.mark.xfail(
 
 # pylint: disable=attribute-defined-outside-init
 class TestDataCli:
-    """Test verdi data cli plugin."""
+    """Test verdi data cli plugin for the HDF5 Dataframe plugin."""
 
     def setup_method(self):
         """Prepare nodes for cli tests."""
@@ -124,6 +124,7 @@ class TestDataCli:
 
 
 class TestParquetDataCli:
+    """Test the verdi data cli for the pandas Parquet dataframe plugin"""
 
     def setup_method(self):
         """Prepare nodes for cli tests."""
