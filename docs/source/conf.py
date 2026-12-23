@@ -185,14 +185,8 @@ nitpick_ignore_regex = [
 # We should ignore any python built-in exception, for instance
 nitpick_ignore = [
     ("py:class", "Logger"),
+    ("py:class", "polars.dataframe.frame.DataFrame"),
 ]
-
-autodoc_type_aliases = {
-    "polars.dataframe.frame.DataFrame": "polars.DataFrame",
-    "polars.lazyframe.frame.LazyFrame": "polars.LazyFrame",
-    "polars.series.series.Series": "polars.Series",
-    "polars.expr.expr.Expr": "polars.Expr",
-}
 
 
 def run_apidoc(_):
