@@ -6,16 +6,17 @@ stored in the file repository as HDF5 files
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 import shutil
 import tempfile
-from pathlib import Path
 from typing import Any
 
+from packaging.version import Version
 import pandas as pd
+from pandas.util import hash_pandas_object  # pylint: disable=no-name-in-module
+
 from aiida.common import exceptions
 from aiida.orm import SinglefileData
-from packaging.version import Version
-from pandas.util import hash_pandas_object  # pylint: disable=no-name-in-module
 
 
 class PandasFrameData(SinglefileData):
@@ -116,21 +117,24 @@ class PandasFrameData(SinglefileData):
             # cannot handle reading starting from the end (as the file repository is compressed),
             # which the HDF5 IO methods of pandas will do
             # This only happens once per instance as the dataframe is on the df property after loading
-            with self.open(self.filename, mode="rb") as file, open(file_path, "wb") as temp_handle:
-                    # Copy the content of source to target in chunks
-                    shutil.copyfileobj(file, temp_handle)  # type: ignore[arg-type]
+            with (
+                self.open(self.filename, mode="rb") as file,
+                open(file_path, "wb") as temp_handle,
+            ):
+                # Copy the content of source to target in chunks
+                shutil.copyfileobj(file, temp_handle)  # type: ignore[arg-type]
 
             with pd.HDFStore(file_path, mode="r", errors="strict") as store:
                 # Workaround for empty dataframe to avoid error in pd.read_hdf
                 if len(store.groups()) == 0:
                     return pd.DataFrame([], columns=self.base.attributes.get("columns"))
-                
-                keys = [key.replace("/","") for key in store if key.replace("/","")]
+
+                keys = {key.split("/")[1] for key in store if key.split("/")[1]}
                 if len(keys) != 1:
                     raise ValueError(
                         f"Expected exactly one key in the stored HDF5 file, but found {len(store.keys())} keys: {store.keys()}"
                     )
-                group_key = keys[0]
+                group_key = keys.pop()
                 return pd.read_hdf(store, key=group_key)
 
     def _get_dataframe(self) -> pd.DataFrame:
