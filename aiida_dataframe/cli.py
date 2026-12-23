@@ -32,9 +32,11 @@ def list_():  # pylint: disable=redefined-builtin
     Display all PandasFrameData nodes
     """
     PandasFrameData = DataFactory("dataframe.frame")
+    PandasParquetFrameData = DataFactory("dataframe.parquet_frame")
 
     qb = QueryBuilder()
     qb.append(PandasFrameData)
+    qb.append(PandasParquetFrameData)
     results = qb.all()
 
     s = ""
@@ -48,7 +50,9 @@ def list_():  # pylint: disable=redefined-builtin
 @click.argument(
     "node",
     metavar="IDENTIFIER",
-    type=DataParamType(sub_classes=("aiida.data:dataframe.frame",)),
+    type=DataParamType(
+        sub_classes=("aiida.data:dataframe.frame", "aiida.data:dataframe.parquet_frame")
+    ),
 )
 @decorators.with_dbenv()
 def show(node):
@@ -60,7 +64,9 @@ def show(node):
 @click.argument(
     "node",
     metavar="IDENTIFIER",
-    type=DataParamType(sub_classes=("aiida.data:dataframe.frame",)),
+    type=DataParamType(
+        sub_classes=("aiida.data:dataframe.frame", "aiida.data:dataframe.parquet_frame")
+    ),
 )
 @click.option(
     "--outfile",

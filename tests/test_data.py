@@ -36,24 +36,56 @@ def get_test_dataframe():
 
 @pytest.mark.parametrize(
     "entry_point",
-    ("dataframe.frame",),
+    ("dataframe.frame", "dataframe.parquet_frame"),
 )
-def test_roundtrip(entry_point):
-    """
-    Simple test of storing a Dataframe in the database and ensuring
-    the contents stay the same after retrieving it from the DataBase
-    """
+class TestDataFrameDataClass:
 
-    df = get_test_dataframe()
+    def test_roundtrip(self, entry_point):
+        """
+        Simple test of storing a Dataframe in the database and ensuring
+        the contents stay the same after retrieving it from the DataBase
+        """
 
-    PandasFrameData = DataFactory(entry_point)
-    if Version(pd.__version__) >= Version("2.0.0") and Version(
-        pd.__version__
-    ) < Version("3.0.0"):
-        with pytest.raises(ValueError) as excinfo:
+        df = get_test_dataframe()
+
+        PandasFrameData = DataFactory(entry_point)
+        if (
+            Version(pd.__version__) >= Version("2.0.0")
+            and Version(pd.__version__) < Version("3.0.0")
+            and entry_point == "dataframe.frame"
+        ):
+            with pytest.raises(ValueError) as excinfo:
+                node = PandasFrameData(df)
+            assert "datetime64" in str(excinfo.value)
+        else:
             node = PandasFrameData(df)
-        assert "datetime64" in str(excinfo.value)
-    else:
+            node.store()
+            assert node.is_stored
+
+            loaded = load_node(node.pk)
+            assert loaded is not node
+            assert_frame_equal(loaded.df, df)
+
+    def test_multiindex_columns_roundtrip(self, entry_point):
+        """
+        Test that MultiIndex columns are correctly reconstructed
+        """
+
+        df = pd.DataFrame(
+            {
+                "row": [0, 1, 2],
+                "One_X": [1.1, 1.1, 1.1],
+                "One_Y": [1.2, 1.2, 1.2],
+                "Two_X": [1.11, 1.11, 1.11],
+                "Two_Y": [1.22, 1.22, 1.22],
+            }
+        )
+        df = df.set_index("row")
+        df.columns = pd.MultiIndex.from_tuples(
+            [tuple(c.split("_")) for c in df.columns]
+        )
+
+        PandasFrameData = DataFactory(entry_point)
         node = PandasFrameData(df)
         node.store()
         assert node.is_stored
@@ -62,404 +94,320 @@ def test_roundtrip(entry_point):
         assert loaded is not node
         assert_frame_equal(loaded.df, df)
 
+    def test_multiindex_index_roundtrip(self, entry_point):
+        """
+        Test that MultiIndex indices are correctly reconstructed
+        """
+        coords = [
+            ("AA", "one"),
+            ("AA", "six"),
+            ("BB", "one"),
+            ("BB", "two"),
+            ("BB", "six"),
+        ]
+        index = pd.MultiIndex.from_tuples(coords)
+        df = pd.DataFrame([11, 22, 33, 44, 55], index, ["MyData"])
 
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_multiindex_columns_roundtrip(entry_point):
-    """
-    Test that MultiIndex columns are correctly reconstructed
-    """
+        PandasFrameData = DataFactory(entry_point)
+        node = PandasFrameData(df)
+        node.store()
+        assert node.is_stored
 
-    df = pd.DataFrame(
-        {
-            "row": [0, 1, 2],
-            "One_X": [1.1, 1.1, 1.1],
-            "One_Y": [1.2, 1.2, 1.2],
-            "Two_X": [1.11, 1.11, 1.11],
-            "Two_Y": [1.22, 1.22, 1.22],
-        }
-    )
-    df = df.set_index("row")
-    df.columns = pd.MultiIndex.from_tuples([tuple(c.split("_")) for c in df.columns])
+        loaded = load_node(node.pk)
+        assert loaded is not node
+        assert_frame_equal(loaded.df, df)
 
-    PandasFrameData = DataFactory(entry_point)
-    node = PandasFrameData(df)
-    node.store()
-    assert node.is_stored
+    @pandas_2_xfail
+    def test_query_columns(self, entry_point):
+        """
+        Test querying for DataFrames containing specific column names
+        """
 
-    loaded = load_node(node.pk)
-    assert loaded is not node
-    assert_frame_equal(loaded.df, df)
+        PandasFrameData = DataFactory(entry_point)
+        df = get_test_dataframe()
 
+        df_node_1 = PandasFrameData(df)
+        df_node_1.store()
 
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_multiindex_index_roundtrip(entry_point):
-    """
-    Test that MultiIndex indices are correctly reconstructed
-    """
-    coords = [("AA", "one"), ("AA", "six"), ("BB", "one"), ("BB", "two"), ("BB", "six")]
-    index = pd.MultiIndex.from_tuples(coords)
-    df = pd.DataFrame([11, 22, 33, 44, 55], index, ["MyData"])
+        df2 = get_test_dataframe()
+        df2 = df2.rename(columns={"A": "A_RENAMED"})
+        df_node_2 = PandasFrameData(df2)
+        df_node_2.store()
 
-    PandasFrameData = DataFactory(entry_point)
-    node = PandasFrameData(df)
-    node.store()
-    assert node.is_stored
+        query = QueryBuilder().append(
+            PandasFrameData, filters={"attributes.columns": {"contains": ["A"]}}
+        )
 
-    loaded = load_node(node.pk)
-    assert loaded is not node
-    assert_frame_equal(loaded.df, df)
+        assert len(query.all()) == 1
+        assert query.one()[0].uuid == df_node_1.uuid
 
+    def test_query_multiindex_columns(self, entry_point):
+        """
+        Test querying for DataFrames containing specific column names
+        """
 
-@pandas_2_xfail
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_query_columns(entry_point):
-    """
-    Test querying for DataFrames containing specific column names
-    """
+        PandasFrameData = DataFactory(entry_point)
 
-    PandasFrameData = DataFactory(entry_point)
-    df = get_test_dataframe()
+        df = pd.DataFrame(
+            {
+                "row": [0, 1, 2],
+                "One_X": [1.1, 1.1, 1.1],
+                "One_Y": [1.2, 1.2, 1.2],
+                "Two_X": [1.11, 1.11, 1.11],
+                "Two_Y": [1.22, 1.22, 1.22],
+            }
+        )
+        df = df.set_index("row")
+        df.columns = pd.MultiIndex.from_tuples(
+            [tuple(c.split("_")) for c in df.columns]
+        )
 
-    df_node_1 = PandasFrameData(df)
-    df_node_1.store()
+        df_node_1 = PandasFrameData(df)
+        df_node_1.store()
 
-    df2 = get_test_dataframe()
-    df2 = df2.rename(columns={"A": "A_RENAMED"})
-    df_node_2 = PandasFrameData(df2)
-    df_node_2.store()
+        df = pd.DataFrame(
+            {
+                "row": [0, 1, 2],
+                "OneRename_X": [1.1, 1.1, 1.1],
+                "One_Y": [1.2, 1.2, 1.2],
+                "Two_X": [1.11, 1.11, 1.11],
+                "Two_Y": [1.22, 1.22, 1.22],
+            }
+        )
+        df = df.set_index("row")
+        df.columns = pd.MultiIndex.from_tuples(
+            [tuple(c.split("_")) for c in df.columns]
+        )
 
-    query = QueryBuilder().append(
-        PandasFrameData, filters={"attributes.columns": {"contains": ["A"]}}
-    )
+        df_node_2 = PandasFrameData(df)
+        df_node_2.store()
 
-    assert len(query.all()) == 1
-    assert query.one()[0].uuid == df_node_1.uuid
+        query = QueryBuilder().append(
+            PandasFrameData,
+            filters={"attributes.columns": {"contains": [["One", "X"]]}},
+        )
 
+        assert len(query.all()) == 1
+        assert query.one()[0].uuid == df_node_1.uuid
 
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_query_multiindex_columns(entry_point):
-    """
-    Test querying for DataFrames containing specific column names
-    """
+    @pandas_2_xfail
+    def test_query_index(self, entry_point):
+        """
+        Test querying for DataFrames on the index attribute
+        """
+        df = pd.DataFrame(
+            {
+                "row": [0, 1, 2],
+                "One_X": [1.1, 1.1, 1.1],
+                "One_Y": [1.2, 1.2, 1.2],
+                "Two_X": [1.11, 1.11, 1.11],
+                "Two_Y": [1.22, 1.22, 1.22],
+            }
+        )
+        df = df.set_index("row")
+        PandasFrameData = DataFactory(entry_point)
+        df_node_1 = PandasFrameData(df)
+        df_node_1.store()
 
-    PandasFrameData = DataFactory(entry_point)
+        df = get_test_dataframe()
 
-    df = pd.DataFrame(
-        {
-            "row": [0, 1, 2],
-            "One_X": [1.1, 1.1, 1.1],
-            "One_Y": [1.2, 1.2, 1.2],
-            "Two_X": [1.11, 1.11, 1.11],
-            "Two_Y": [1.22, 1.22, 1.22],
-        }
-    )
-    df = df.set_index("row")
-    df.columns = pd.MultiIndex.from_tuples([tuple(c.split("_")) for c in df.columns])
+        df_node_2 = PandasFrameData(df)
+        df_node_2.store()
 
-    df_node_1 = PandasFrameData(df)
-    df_node_1.store()
+        query = QueryBuilder().append(
+            PandasFrameData, filters={"attributes.index": {"shorter": 4}}
+        )
 
-    df = pd.DataFrame(
-        {
-            "row": [0, 1, 2],
-            "OneRename_X": [1.1, 1.1, 1.1],
-            "One_Y": [1.2, 1.2, 1.2],
-            "Two_X": [1.11, 1.11, 1.11],
-            "Two_Y": [1.22, 1.22, 1.22],
-        }
-    )
-    df = df.set_index("row")
-    df.columns = pd.MultiIndex.from_tuples([tuple(c.split("_")) for c in df.columns])
+        assert len(query.all()) == 1
+        assert query.one()[0].uuid == df_node_1.uuid
 
-    df_node_2 = PandasFrameData(df)
-    df_node_2.store()
+    @pandas_2_xfail
+    def test_complex_hdf5(self, entry_point):
+        """
+        Make sure that non-serializable things are caught
+        early before storing the Dataframe
+        """
 
-    query = QueryBuilder().append(
-        PandasFrameData, filters={"attributes.columns": {"contains": [["One", "X"]]}}
-    )
+        df = pd.DataFrame(
+            {
+                "A": 1 + 2j,
+                "B": np.array([3 + 4j] * 4),
+            }
+        )
 
-    assert len(query.all()) == 1
-    assert query.one()[0].uuid == df_node_1.uuid
+        PandasFrameData = DataFactory(entry_point)
+        node = PandasFrameData(df)
+        node.store()
+        assert node.is_stored
 
+        loaded = load_node(node.pk)
+        assert loaded is not node
+        assert_frame_equal(loaded.df, df)
 
-@pandas_2_xfail
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_query_index(entry_point):
-    """
-    Test querying for DataFrames on the index attribute
-    """
-    df = pd.DataFrame(
-        {
-            "row": [0, 1, 2],
-            "One_X": [1.1, 1.1, 1.1],
-            "One_Y": [1.2, 1.2, 1.2],
-            "Two_X": [1.11, 1.11, 1.11],
-            "Two_Y": [1.22, 1.22, 1.22],
-        }
-    )
-    df = df.set_index("row")
-    PandasFrameData = DataFactory(entry_point)
-    df_node_1 = PandasFrameData(df)
-    df_node_1.store()
+    def test_nan_values_hdf5(self, entry_point):
+        """
+        Make sure that NaNs are eliminated (transformed to None)
+        before being stored in the Database
+        """
 
-    df = get_test_dataframe()
+        df = pd.DataFrame(
+            {
+                "None": [
+                    np.nan,
+                    float("NaN"),
+                    np.inf,
+                    float("inf"),
+                ],
+            }
+        )
 
-    df_node_2 = PandasFrameData(df)
-    df_node_2.store()
+        PandasFrameData = DataFactory(entry_point)
+        node = PandasFrameData(df)
+        node.store()
+        assert node.is_stored
 
-    query = QueryBuilder().append(
-        PandasFrameData, filters={"attributes.index": {"shorter": 4}}
-    )
+        loaded = load_node(node.pk)
+        assert loaded is not node
+        assert_frame_equal(loaded.df, df)
 
-    assert len(query.all()) == 1
-    assert query.one()[0].uuid == df_node_1.uuid
+    def test_wrong_inputs(self, entry_point):
+        """
+        Wrong inputs given to __init__
+        """
 
+        PandasFrameData = DataFactory(entry_point)
+        # No data
+        with pytest.raises(TypeError):
+            PandasFrameData(None)
 
-@pandas_2_xfail
-@pytest.mark.parametrize("entry_point", ("dataframe.frame",))
-def test_complex_hdf5(entry_point):
-    """
-    Make sure that non-serializable things are caught
-    early before storing the Dataframe
-    """
+        # Wrong type
+        with pytest.raises(TypeError):
+            PandasFrameData([1, 2, 3])
 
-    df = pd.DataFrame(
-        {
-            "A": 1 + 2j,
-            "B": np.array([3 + 4j] * 4),
-        }
-    )
+    @pandas_2_xfail
+    def test_modification_after_store(self, entry_point):
+        """
+        Raise if the dataframe is modified after storing
+        """
 
-    PandasFrameData = DataFactory(entry_point)
-    node = PandasFrameData(df)
-    node.store()
-    assert node.is_stored
+        PandasFrameData = DataFactory(entry_point)
 
-    loaded = load_node(node.pk)
-    assert loaded is not node
-    assert_frame_equal(loaded.df, df)
+        df = get_test_dataframe()
 
+        node = PandasFrameData(df)
+        node.store()
 
-@pytest.mark.parametrize("entry_point", ("dataframe.frame",))
-def test_nan_values_hdf5(entry_point):
-    """
-    Make sure that NaNs are eliminated (transformed to None)
-    before being stored in the Database
-    """
+        with pytest.raises(exceptions.ModificationNotAllowed):
+            node.df = node.df.rename({"A": "A_rename"})
 
-    df = pd.DataFrame(
-        {
-            "None": [
-                np.nan,
-                float("NaN"),
-                np.inf,
-                float("inf"),
-            ],
-        }
-    )
+    @pandas_2_xfail
+    def test_modification_before_store(self, entry_point):
+        """
+        Test that modifying the dataframe before storing is propagated
+        """
 
-    PandasFrameData = DataFactory(entry_point)
-    node = PandasFrameData(df)
-    node.store()
-    assert node.is_stored
+        PandasFrameData = DataFactory(entry_point)
 
-    loaded = load_node(node.pk)
-    assert loaded is not node
-    assert_frame_equal(loaded.df, df)
+        df = get_test_dataframe()
 
-
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_wrong_inputs(entry_point):
-    """
-    Wrong inputs given to __init__
-    """
-
-    PandasFrameData = DataFactory(entry_point)
-    # No data
-    with pytest.raises(TypeError):
-        PandasFrameData(None)
-
-    # Wrong type
-    with pytest.raises(TypeError):
-        PandasFrameData([1, 2, 3])
-
-
-@pandas_2_xfail
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_modification_after_store(entry_point):
-    """
-    Raise if the dataframe is modified after storing
-    """
-
-    PandasFrameData = DataFactory(entry_point)
-
-    df = get_test_dataframe()
-
-    node = PandasFrameData(df)
-    node.store()
-
-    with pytest.raises(exceptions.ModificationNotAllowed):
+        node = PandasFrameData(df)
         node.df = node.df.rename({"A": "A_rename"})
+        node.store()
 
+        loaded = load_node(node.pk)
+        assert loaded is not node
+        assert_frame_equal(loaded.df, df.rename({"A": "A_rename"}))
 
-@pandas_2_xfail
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_modification_before_store(entry_point):
-    """
-    Test that modifying the dataframe before storing is propagated
-    """
+    @pandas_2_xfail
+    def test_setitem_modification(self, entry_point):
+        """
+        Test that modifying the dataframe before storing is propagated
+        """
 
-    PandasFrameData = DataFactory(entry_point)
+        PandasFrameData = DataFactory(entry_point)
 
-    df = get_test_dataframe()
+        df = get_test_dataframe()
+        df_changed = df.copy(deep=True)
+        df_changed["F"] = ["foo", "foo", "bar", "bar"]
 
-    node = PandasFrameData(df)
-    node.df = node.df.rename({"A": "A_rename"})
-    node.store()
+        node = PandasFrameData(df)
+        node.df["F"] = ["foo", "foo", "bar", "bar"]
+        node.store()
 
-    loaded = load_node(node.pk)
-    assert loaded is not node
-    assert_frame_equal(loaded.df, df.rename({"A": "A_rename"}))
+        loaded = load_node(node.pk)
+        assert loaded is not node
+        assert_frame_equal(loaded.df, df_changed)
 
+    def test_empty_dataframe(self, entry_point):
+        """
+        Test that storing an empty dataframe works
+        """
 
-@pandas_2_xfail
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_setitem_modification(entry_point):
-    """
-    Test that modifying the dataframe before storing is propagated
-    """
+        PandasFrameData = DataFactory(entry_point)
 
-    PandasFrameData = DataFactory(entry_point)
+        df = pd.DataFrame([], columns=["A", "B"])
 
-    df = get_test_dataframe()
-    df_changed = df.copy(deep=True)
-    df_changed["F"] = ["foo", "foo", "bar", "bar"]
+        node = PandasFrameData(df)
+        node.store()
 
-    node = PandasFrameData(df)
-    node.df["F"] = ["foo", "foo", "bar", "bar"]
-    node.store()
+        loaded = load_node(node.pk)
+        assert loaded is not node
+        assert_frame_equal(loaded.df, df)
 
-    loaded = load_node(node.pk)
-    assert loaded is not node
-    assert_frame_equal(loaded.df, df_changed)
+    @pandas_2_xfail
+    def test_modification_before_instance_update(self, entry_point):
+        """
+        Test that modifying the dataframe before storing is propagated
+        """
 
+        PandasFrameData = DataFactory(entry_point)
 
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_empty_dataframe(entry_point):
-    """
-    Test that storing an empty dataframe works
-    """
+        df = get_test_dataframe()
+        df_changed = df.copy(deep=True)
+        df_changed = df_changed.set_index("C")
 
-    PandasFrameData = DataFactory(entry_point)
+        node = PandasFrameData(df)
+        node.df = node.df.set_index("C")
+        assert_frame_equal(node.df, df_changed)
 
-    df = pd.DataFrame([], columns=["A", "B"])
+    @pandas_2_xfail
+    def test_non_default_filename(self, entry_point):
+        """
+        Test that modifying the dataframe before storing is propagated
+        """
 
-    node = PandasFrameData(df)
-    node.store()
+        PandasFrameData = DataFactory(entry_point)
 
-    loaded = load_node(node.pk)
-    assert loaded is not node
-    assert_frame_equal(loaded.df, df)
+        df = get_test_dataframe()
 
+        node = PandasFrameData(df, filename="non_default.h5")
+        node.store()
 
-@pandas_2_xfail
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_modification_before_instance_update(entry_point):
-    """
-    Test that modifying the dataframe before storing is propagated
-    """
+        assert node.base.repository.list_object_names() == ["non_default.h5"]
 
-    PandasFrameData = DataFactory(entry_point)
+        loaded = load_node(node.pk)
+        assert loaded is not node
+        assert loaded.base.repository.list_object_names() == ["non_default.h5"]
+        assert_frame_equal(loaded.df, df)
 
-    df = get_test_dataframe()
-    df_changed = df.copy(deep=True)
-    df_changed = df_changed.set_index("C")
+    @pandas_2_xfail
+    def test_modification_store_already_stored(self, entry_point):
+        """
+        Test that callign store on an already stroed node does nothing
+        (Including crashes)
+        """
 
-    node = PandasFrameData(df)
-    node.df = node.df.set_index("C")
-    assert_frame_equal(node.df, df_changed)
+        PandasFrameData = DataFactory(entry_point)
+        df = get_test_dataframe()
 
+        node = PandasFrameData(df)
+        node.store()
+        assert node.is_stored
 
-@pandas_2_xfail
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_non_default_filename(entry_point):
-    """
-    Test that modifying the dataframe before storing is propagated
-    """
+        loaded = load_node(node.pk)
+        assert loaded is not node
+        assert_frame_equal(loaded.df, df)
 
-    PandasFrameData = DataFactory(entry_point)
-
-    df = get_test_dataframe()
-
-    node = PandasFrameData(df, filename="non_default.h5")
-    node.store()
-
-    assert node.base.repository.list_object_names() == ["non_default.h5"]
-
-    loaded = load_node(node.pk)
-    assert loaded is not node
-    assert loaded.base.repository.list_object_names() == ["non_default.h5"]
-    assert_frame_equal(loaded.df, df)
-
-
-@pandas_2_xfail
-@pytest.mark.parametrize(
-    "entry_point",
-    ("dataframe.frame",),
-)
-def test_modification_store_already_stored(entry_point):
-    """
-    Test that callign store on an already stroed node does nothing
-    (Including crashes)
-    """
-
-    PandasFrameData = DataFactory(entry_point)
-    df = get_test_dataframe()
-
-    node = PandasFrameData(df)
-    node.store()
-    assert node.is_stored
-
-    loaded = load_node(node.pk)
-    assert loaded is not node
-    assert_frame_equal(loaded.df, df)
-
-    loaded_store = loaded.store()
-    assert loaded_store is loaded
-    assert_frame_equal(loaded_store.df, df)
+        loaded_store = loaded.store()
+        assert loaded_store is loaded
+        assert_frame_equal(loaded_store.df, df)

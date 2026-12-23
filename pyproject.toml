@@ -31,7 +31,8 @@ dependencies = [
     "aiida-core>=1.0,<3",
     "pandas",
     "tables",
-    "tabulate"
+    "tabulate",
+    "pyarrow"
 ]
 
 [project.urls]
@@ -63,6 +64,7 @@ docs = [
 
 [project.entry-points."aiida.data"]
 "dataframe.frame" = "aiida_dataframe.data.dataframe:PandasFrameData"
+"dataframe.parquet_frame" = "aiida_dataframe.data.pandas_parquet:PandasParquetFrameData"
 
 [project.entry-points."aiida.cmdline.data"]
 "dataframe" = "aiida_dataframe.cli:data_cli"
