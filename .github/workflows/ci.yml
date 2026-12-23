@@ -21,13 +21,13 @@ jobs:
               aiida-version: "aiida-core>=2.6"
               pandas-version: "pandas==1.5"
               numpy-version: "numpy==1.26.4"
-              pyarrow-version: "pyarrow<26"
+              pyarrow-version: "pyarrow==25.0.1"
               allowed-to-fail: false
             - python-version: "3.11"
               aiida-version: "aiida-core>=2.6"
               pandas-version: "pandas==1.5"
               numpy-version: "numpy==1.26.4"
-              pyarrow-version: "pyarrow<26"
+              pyarrow-version: "pyarrow==25.0.1"
               allowed-to-fail: false
       fail-fast: False
 
