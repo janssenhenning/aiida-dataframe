@@ -39,6 +39,11 @@ def get_test_dataframe():
     ("dataframe.frame", "dataframe.parquet_frame"),
 )
 class TestDataFrameDataClass:
+    """
+    Class for testing the pandas dataframe plugins
+    The class is parametrized to test both the hdf5 and the
+    parquet data plugins
+    """
 
     def test_roundtrip(self, entry_point):
         """
@@ -221,7 +226,6 @@ class TestDataFrameDataClass:
         assert len(query.all()) == 1
         assert query.one()[0].uuid == df_node_1.uuid
 
-    @pandas_2_xfail
     def test_complex_hdf5(self, entry_point):
         """
         Make sure that non-serializable things are caught
@@ -233,6 +237,37 @@ class TestDataFrameDataClass:
                 "A": 1 + 2j,
                 "B": np.array([3 + 4j] * 4),
             }
+        )
+
+        PandasFrameData = DataFactory(entry_point)
+        node = PandasFrameData(df)
+        node.store()
+        assert node.is_stored
+
+        loaded = load_node(node.pk)
+        assert loaded is not node
+        assert_frame_equal(loaded.df, df)
+
+    def test_complex_multiindex_columns(self, entry_point):
+        """
+        Make sure that non-serializable things are caught
+        early before storing the Dataframe
+        """
+
+        PandasFrameData = DataFactory(entry_point)
+
+        df = pd.DataFrame(
+            {
+                "row": [0, 1, 2],
+                "One_X": np.array([3 + 4j] * 3),
+                "One_Y": np.array([3 + 4j] * 3),
+                "Two_X": np.array([3 + 4j] * 3),
+                "Two_Y": np.array([3 + 4j] * 3),
+            }
+        )
+        df = df.set_index("row")
+        df.columns = pd.MultiIndex.from_tuples(
+            [tuple(c.split("_")) for c in df.columns]
         )
 
         PandasFrameData = DataFactory(entry_point)

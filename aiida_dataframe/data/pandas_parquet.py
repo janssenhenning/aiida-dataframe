@@ -14,7 +14,6 @@ from pathlib import Path
 import tempfile
 from typing import Any
 
-import numpy as np
 import pandas as pd
 from pandas.util import hash_pandas_object  # pylint: disable=no-name-in-module
 
@@ -86,9 +85,16 @@ class PandasParquetFrameData(SinglefileData):
         for col in complex_number_columns:
             arr = df[col].to_numpy()
             df = df.drop(columns=col)
-            # internal columns for storing the real/imaginary parts
-            df[f"__{col}__real__"] = arr.real
-            df[f"__{col}__imag__"] = arr.imag
+            # Here we need to distiguish the cases of flat and layered columns
+            if isinstance(col, str):
+                # Flat names
+                # internal columns for storing the real/imaginary parts
+                df[f"__{col}__real__"] = arr.real
+                df[f"__{col}__imag__"] = arr.imag
+            else:
+                # Layered columns, we use the last layer where we split
+                df[tuple([*col[:-1], f"__{col[-1]}__real__"])] = arr.real
+                df[tuple([*col[:-1], f"__{col[-1]}__imag__"])] = arr.imag
 
         # We write the HDF file out to a temporary directory first
         # to reopen it as a byte IO stream as the AiiDA file repository expects
@@ -125,10 +131,23 @@ class PandasParquetFrameData(SinglefileData):
 
         # Convert the complex numbers back to complex numbers
         for col in self.base.attributes.get("_complex_number_columns"):
-            real = df[f"__{col}__real__"]
-            imag = df[f"__{col}__imag__"]
-            df[col] = real + 1j * imag
-            df = df.drop(columns=[f"__{col}__real__", f"__{col}__imag__"])
+            # Here we need to distiguish the cases of flat and layered columns
+            # Note we need to provide the index explicitly as tuples
+            # for pandas to understand we are talking about multiindices
+            # otherwise pandas would iterate over the key and index all items individually
+            if isinstance(col, str):
+                real_column_name = f"__{col}__real__"
+                imag_column_name = f"__{col}__imag__"
+                column_name = col
+            else:
+                real_column_name = tuple([*col[:-1], f"__{col[-1]}__real__"])
+                imag_column_name = tuple([*col[:-1], f"__{col[-1]}__imag__"])
+                column_name = tuple(col)
+
+            real = df[real_column_name]
+            imag = df[imag_column_name]
+            df[column_name] = real + 1j * imag
+            df = df.drop(columns=[real_column_name, imag_column_name])
         return df
 
     def _get_dataframe(self) -> pd.DataFrame:

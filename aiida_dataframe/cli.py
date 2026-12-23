@@ -35,8 +35,7 @@ def list_():  # pylint: disable=redefined-builtin
     PandasParquetFrameData = DataFactory("dataframe.parquet_frame")
 
     qb = QueryBuilder()
-    qb.append(PandasFrameData)
-    qb.append(PandasParquetFrameData)
+    qb.append([PandasFrameData, PandasParquetFrameData])
     results = qb.all()
 
     s = ""
