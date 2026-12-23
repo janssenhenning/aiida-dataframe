@@ -61,7 +61,7 @@ jobs:
     - name: Install python dependencies
       run: |
         pip install --upgrade pip
-        pip install -e .[testing]
+        pip install -e .[testing,polars]
         pip install ${{ matrix.aiida-version }} ${{ matrix.pandas-version }} ${{ matrix.numpy-version }} ${{ matrix.pyarrow-version }}
         reentry scan || true
 
@@ -91,7 +91,7 @@ jobs:
     - name: Install python dependencies
       run: |
         pip install --upgrade pip
-        pip install -e .[docs]
+        pip install -e .[docs,polars]
     - name: Build docs
       run: cd docs && make
 
@@ -109,7 +109,7 @@ jobs:
     - name: Install python dependencies
       run: |
         pip install --upgrade pip
-        pip install -e .[pre-commit,docs,testing]
+        pip install -e .[pre-commit,docs,testing,polars]
     - name: Run pre-commit
       run: |
         pre-commit install
