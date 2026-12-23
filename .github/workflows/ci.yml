@@ -15,16 +15,19 @@ jobs:
         aiida-version: ["aiida-core>=2.6"]
         pandas-version: ["pandas>=2.3", "pandas>=3"]
         numpy-version: ["numpy"]
+        pyarrow-version: ["pyarrow"]
         include:
             - python-version: "3.10"
               aiida-version: "aiida-core>=2.6"
               pandas-version: "pandas==1.5"
               numpy-version: "numpy==1.26.4"
+              pyarrow-version: "pyarrow<26"
               allowed-to-fail: false
             - python-version: "3.11"
               aiida-version: "aiida-core>=2.6"
               pandas-version: "pandas==1.5"
               numpy-version: "numpy==1.26.4"
+              pyarrow-version: "pyarrow<26"
               allowed-to-fail: false
       fail-fast: False
 
@@ -59,7 +62,7 @@ jobs:
       run: |
         pip install --upgrade pip
         pip install -e .[testing]
-        pip install ${{ matrix.aiida-version }} ${{ matrix.pandas-version }} ${{ matrix.numpy-version }}
+        pip install ${{ matrix.aiida-version }} ${{ matrix.pandas-version }} ${{ matrix.numpy-version }} ${{ matrix.pyarrow-version }}
         reentry scan || true
 
     - name: Run test suite
