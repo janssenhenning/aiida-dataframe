@@ -67,10 +67,18 @@ class PolarsFrameData(SinglefileData):
             with open(Path(td) / filename, "rb") as file:
                 self.set_file(file, filename=filename)
 
+        self.base.attributes.set("_polars_dataframe_hash", self._hash_dataframe(df))
         self.base.attributes.set("polars_version", pl.__version__)
         self.base.attributes.set("columns", df.columns)
         self.base.attributes.set("dtypes", [str(dtype) for dtype in df.dtypes])
         self._df = df
+
+    @staticmethod
+    def _hash_dataframe(df: pl.DataFrame, seed: int = 42) -> int:
+        """
+        Return a hash of the contents of the dataframe
+        """
+        return df.hash_rows(seed=seed).hash(seed=seed).sum()  # type: ignore
 
     def _get_dataframe_from_repo(self) -> pl.DataFrame:
         """
@@ -112,3 +120,22 @@ class PolarsFrameData(SinglefileData):
         Update the associated dataframe
         """
         self._update_dataframe(df)
+
+    def store(self, *args, **kwargs) -> PolarsFrameData:
+        """
+        Store the node. Before the node is stored
+        sync the file storage with the _df attribute on the node
+        This catches changes to the node made by using in-place methods
+        on the dataframe e.g. `df.drop_in_place()`
+        This is only done if the hashes of the current dataframe does not match up with the
+        last stored hash
+        """
+        if not self.is_stored:
+            # Check if the dataframe directly attached to the node
+            # has been mutated in place before storing
+            # If so the underlying file is updated
+            current_hash = self._hash_dataframe(self._df)
+            if current_hash != self.base.attributes.get("_polars_dataframe_hash"):
+                self._update_dataframe(self._df)
+
+        return super().store(*args, **kwargs)
