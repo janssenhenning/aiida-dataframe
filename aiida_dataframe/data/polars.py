@@ -67,6 +67,9 @@ class PolarsFrameData(SinglefileData):
             with open(Path(td) / filename, "rb") as file:
                 self.set_file(file, filename=filename)
 
+        self.base.attributes.set("polars_version", pl.__version__)
+        self.base.attributes.set("columns", df.columns)
+        self.base.attributes.set("dtypes", [str(dtype) for dtype in df.dtypes])
         self._df = df
 
     def _get_dataframe_from_repo(self) -> pl.DataFrame:
