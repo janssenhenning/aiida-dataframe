@@ -97,12 +97,12 @@ class PolarsFrameData(SinglefileData):
     @property
     def df(self) -> pl.DataFrame:
         """
-        Return the pandas DataFrame instance associated with this node
+        Return the polars DataFrame instance associated with this node
 
         If the node is already stored in the database, each access of this
         property will result in a deep copy of the dataframe being returned
         to avoid the df property coming out of sync with the underlying HDF file
-        via e.g. in place modifications methods within pandas
+        via e.g. in place modifications methods within polars
         """
         return self._get_dataframe()
 
