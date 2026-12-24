@@ -264,3 +264,39 @@ class TestPolarsFrameData:
 
         assert len(query.all()) == 1
         assert query.one()[0].uuid == node_1.uuid
+
+    def test_modification_in_place(self):
+        """
+        Check that a modification of the dataframe using an in-place
+        method is correctly propagated to the database
+        """
+
+        PolarsFrameData = DataFactory("dataframe.polars")
+        df = self.get_test_dataframe()
+
+        node = PolarsFrameData(df)
+
+        node.df.drop_in_place("int_col")
+        assert "int_col" not in node.df.columns
+        node.store()
+        assert node.is_stored
+
+        loaded = load_node(node.pk)
+        assert loaded is not node
+        assert_frame_equal(loaded.df, node.df)
+        assert "int_col" not in loaded.df.columns
+
+    def test_modification_in_place_after_store(self):
+        """
+        Check that an inplace modification is ignored when performed after the
+        store.
+        """
+
+        PolarsFrameData = DataFactory("dataframe.polars")
+        df = self.get_test_dataframe()
+
+        node = PolarsFrameData(df)
+        node.store()
+        assert node.is_stored
+        node.df.drop_in_place("int_col")
+        assert "int_col" in node.df  # The aboe function call is ignored
