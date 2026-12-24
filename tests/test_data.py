@@ -446,3 +446,44 @@ class TestDataFrameDataClass:
         loaded_store = loaded.store()
         assert loaded_store is loaded
         assert_frame_equal(loaded_store.df, df)
+
+    @pandas_2_xfail
+    def test_query_version(self, entry_point):
+        """Test that the dataframe can be queried for via the version attribute"""
+
+        PandasFrameData = DataFactory(entry_point)
+        df = get_test_dataframe()
+
+        node = PandasFrameData(df)
+        node.store()
+        assert node.is_stored
+
+        query = QueryBuilder().append(
+            PandasFrameData, filters={"attributes.pandas_version": pd.__version__}
+        )
+
+        assert len(query.all()) == 1
+        assert query.one()[0].uuid == node.uuid
+
+    @pandas_2_xfail
+    def test_query_dtypes(self, entry_point):
+        """Test that the dataframe can be queried for via the version attribute"""
+
+        PandasFrameData = DataFactory(entry_point)
+        df = get_test_dataframe()
+
+        node = PandasFrameData(df)
+        node.store()
+        assert node.is_stored
+
+        node_2 = PandasFrameData(df)
+        node_2.df = node_2.df.drop(columns=["E"])  # Drop categorical data
+        node_2.store()
+        assert node_2.is_stored
+
+        query = QueryBuilder().append(
+            PandasFrameData, filters={"attributes.dtypes": {"contains": ["category"]}}
+        )
+
+        assert len(query.all()) == 1
+        assert query.one()[0].uuid == node.uuid
