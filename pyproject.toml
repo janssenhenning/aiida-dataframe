@@ -32,7 +32,8 @@ dependencies = [
     "pandas",
     "tables",
     "tabulate",
-    "pyarrow"
+    "pyarrow",
+    "polars"
 ]
 
 [project.urls]
@@ -41,7 +42,6 @@ Home = "https://aiida-dataframe.readthedocs.io"
 Documentation = "https://aiida-dataframe.readthedocs.io"
 
 [project.optional-dependencies]
-polars = ["polars"]
 testing = [
     "pgtest~=1.3.1",
     "wheel~=0.31",
