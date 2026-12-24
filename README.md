@@ -5,7 +5,7 @@
 
 # aiida-dataframe
 
-AiiDA data plugin for pandas DataFrame objects
+AiiDA data plugin for pandas and polars DataFrame objects
 
 ## Features
 
@@ -33,6 +33,22 @@ AiiDA data plugin for pandas DataFrame objects
    df_node = QueryBuilder().append(PandasFrameData).first()[0]
    df = df_node.df #The df property reconstructs the pandas DataFrame
    print(df.head())
+   ```
+
+ * With `PandasFrameData` the table is stored in HDF5 format. `PandasParquetFrameData` provides alternative
+   solution using parquet format
+ * Equivalent support for `polars.DataFrame` with `PolarsFrameData`
+
+ * Querying for dataframes. The column names, datatypes, version of pandas/polars at creation and the indices
+   in the case of pandas are stored alongside the node in the json DB
+
+   ```python
+   from aiida.orm import QueryBuilder
+
+   # Searching for dataframes with a column with name "Column Name"
+   query = (QueryBuilder()
+            .append(PandasFrameData, filter={"attributes.columns": {"contains": ["Column Name"]}})
+   ).all()
    ```
 
 ## Installation
