@@ -5,14 +5,13 @@ Tests for the polars Dataframe data plugin
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
+import polars as pl
+from polars.testing import assert_frame_equal  # pylint: disable=wrong-import-position
 import pytest
 
 from aiida.common import exceptions
 from aiida.orm import QueryBuilder, load_node
 from aiida.plugins import DataFactory
-
-pl = pytest.importorskip("polars")
-from polars.testing import assert_frame_equal  # pylint: disable=wrong-import-position
 
 
 class TestPolarsFrameData:

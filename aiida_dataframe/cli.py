@@ -33,9 +33,12 @@ def list_():  # pylint: disable=redefined-builtin
     """
     PandasFrameData = DataFactory("dataframe.frame")
     PandasParquetFrameData = DataFactory("dataframe.parquet_frame")
+    PolarsFrameData = DataFactory("dataframe.polars")
+
+    node_classes = [PandasFrameData, PandasParquetFrameData, PolarsFrameData]
 
     qb = QueryBuilder()
-    qb.append([PandasFrameData, PandasParquetFrameData])
+    qb.append(node_classes)
     results = qb.all()
 
     s = ""
@@ -50,13 +53,25 @@ def list_():  # pylint: disable=redefined-builtin
     "node",
     metavar="IDENTIFIER",
     type=DataParamType(
-        sub_classes=("aiida.data:dataframe.frame", "aiida.data:dataframe.parquet_frame")
+        sub_classes=(
+            "aiida.data:dataframe.frame",
+            "aiida.data:dataframe.parquet_frame",
+            "aiida.data:dataframe.polars",
+        )
     ),
 )
 @decorators.with_dbenv()
 def show(node):
     """Export a PandasDataFrame node (identified by PK, UUID or label) to plain text."""
-    click.echo(tabulate(node.df, headers="keys", tablefmt="psql"))
+
+    PolarsFrameData = DataFactory("dataframe.polars")
+
+    if isinstance(node, PolarsFrameData):
+        click.echo(
+            tabulate(node.df.iter_rows(), headers=node.df.columns, tablefmt="psql")
+        )
+    else:
+        click.echo(tabulate(node.df, headers="keys", tablefmt="psql"))
 
 
 @data_cli.command("export")
@@ -64,7 +79,11 @@ def show(node):
     "node",
     metavar="IDENTIFIER",
     type=DataParamType(
-        sub_classes=("aiida.data:dataframe.frame", "aiida.data:dataframe.parquet_frame")
+        sub_classes=(
+            "aiida.data:dataframe.frame",
+            "aiida.data:dataframe.parquet_frame",
+            "aiida.data:dataframe.polars",
+        )
     ),
 )
 @click.option(
@@ -77,11 +96,19 @@ def show(node):
 def export(node, outfile):
     """Export a PandasDataFrame node (identified by PK, UUID or label) to plain text."""
 
+    PolarsFrameData = DataFactory("dataframe.polars")
+
     if outfile:
-        node.df.to_csv(outfile)
+        if isinstance(node, PolarsFrameData):
+            node.df.write_csv(outfile)
+        else:
+            node.df.to_csv(outfile)
     else:
-        with tempfile.TemporaryFile("w+", newline="") as file:
-            node.df.to_csv(file)
-            file.seek(0)
-            content = file.read()
+        if isinstance(node, PolarsFrameData):
+            content = node.df.write_csv()
+        else:
+            with tempfile.TemporaryFile("w+", newline="") as file:
+                node.df.to_csv(file)
+                file.seek(0)
+                content = file.read()
         click.echo(content)
