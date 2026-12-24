@@ -94,8 +94,10 @@ class PandasFrameData(SinglefileData):
                 self.set_file(file, filename=filename)
 
         self.base.attributes.set("_pandas_data_hash", self._hash_dataframe(df))
+        self.base.attributes.set("pandas_version", pd.__version__)
         self.base.attributes.set("index", list(df.index))
         self.base.attributes.set("columns", list(df.columns.to_flat_index()))
+        self.base.attributes.set("dtypes", [str(dtype) for dtype in df.dtypes])
         self._df = df
 
     @staticmethod
@@ -103,7 +105,7 @@ class PandasFrameData(SinglefileData):
         """
         Return a hash corresponding to the Data inside the dataframe (not column names)
         """
-        return hashlib.sha256(hash_pandas_object(df, index=True).values).hexdigest()
+        return hashlib.sha256(hash_pandas_object(df, index=True).to_numpy()).hexdigest()
 
     def _get_dataframe_from_repo(self) -> pd.DataFrame:
         """
@@ -135,7 +137,12 @@ class PandasFrameData(SinglefileData):
                         f"Expected exactly one key in the stored HDF5 file, but found {len(store.keys())} keys."
                     )
                 group_key = keys.pop()
-                return pd.read_hdf(store, key=group_key)
+                df = pd.read_hdf(store, key=group_key)
+                if isinstance(df, pd.Series):
+                    raise TypeError(
+                        "Expected DataFrame to be read from HDF5 file. Got Series instead."
+                    )
+                return df
 
     def _get_dataframe(self) -> pd.DataFrame:
         """

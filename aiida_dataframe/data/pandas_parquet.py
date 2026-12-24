@@ -106,8 +106,10 @@ class PandasParquetFrameData(SinglefileData):
         self.base.attributes.set("_pandas_data_hash", self._hash_dataframe(df))
         self.base.attributes.set("_datetime_second_columns", datetime_sec_columns)
         self.base.attributes.set("_complex_number_columns", complex_number_columns)
+        self.base.attributes.set("pandas_version", pd.__version__)
         self.base.attributes.set("index", list(df.index))
         self.base.attributes.set("columns", list(df.columns.to_flat_index()))
+        self.base.attributes.set("dtypes", [str(dtype) for dtype in df.dtypes])
         self._df = df
 
     @staticmethod
@@ -115,7 +117,7 @@ class PandasParquetFrameData(SinglefileData):
         """
         Return a hash corresponding to the Data inside the dataframe (not column names)
         """
-        return hashlib.sha256(hash_pandas_object(df, index=True).values).hexdigest()
+        return hashlib.sha256(hash_pandas_object(df, index=True).to_numpy()).hexdigest()
 
     def _get_dataframe_from_repo(self) -> pd.DataFrame:
         """
