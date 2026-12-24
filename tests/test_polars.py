@@ -8,7 +8,7 @@ from decimal import Decimal
 import pytest
 
 from aiida.common import exceptions
-from aiida.orm import load_node
+from aiida.orm import QueryBuilder, load_node
 from aiida.plugins import DataFactory
 
 pl = pytest.importorskip("polars")
@@ -148,11 +148,11 @@ class TestPolarsFrameData:
         Test that storing an empty dataframe works
         """
 
-        PolarsFrameDate = DataFactory("dataframe.polars")
+        PolarsFrameData = DataFactory("dataframe.polars")
 
         df = pl.DataFrame(schema=["A", "B"])
 
-        node = PolarsFrameDate(df)
+        node = PolarsFrameData(df)
         node.store()
 
         loaded = load_node(node.pk)
@@ -164,11 +164,11 @@ class TestPolarsFrameData:
         Test that modifying the dataframe before storing is propagated
         """
 
-        PolarsFrameDate = DataFactory("dataframe.polars")
+        PolarsFrameData = DataFactory("dataframe.polars")
 
         df = self.get_test_dataframe()
 
-        node = PolarsFrameDate(df, filename="non_default.h5")
+        node = PolarsFrameData(df, filename="non_default.h5")
         node.store()
 
         assert node.base.repository.list_object_names() == ["non_default.h5"]
@@ -184,10 +184,10 @@ class TestPolarsFrameData:
         (Including crashes)
         """
 
-        PolarsFrameDate = DataFactory("dataframe.polars")
+        PolarsFrameData = DataFactory("dataframe.polars")
         df = self.get_test_dataframe()
 
-        node = PolarsFrameDate(df)
+        node = PolarsFrameData(df)
         node.store()
         assert node.is_stored
 
@@ -198,3 +198,70 @@ class TestPolarsFrameData:
         loaded_store = loaded.store()
         assert loaded_store is loaded
         assert_frame_equal(loaded_store.df, df)
+
+    def test_query_columns(self):
+        """
+        Test that the dataframe can be queried for by the column names
+        """
+
+        PolarsFrameData = DataFactory("dataframe.polars")
+        df = self.get_test_dataframe()
+
+        node_1 = PolarsFrameData(df)
+        node_1.store()
+        assert node_1.is_stored
+
+        node_2 = PolarsFrameData(df)
+        node_2.df = node_2.df.rename({"int_col": "renamed"})
+        node_2.store()
+        assert node_2.is_stored
+
+        query = QueryBuilder().append(
+            PolarsFrameData, filters={"attributes.columns": {"contains": ["int_col"]}}
+        )
+
+        assert len(query.all()) == 1
+        assert query.one()[0].uuid == node_1.uuid
+
+    def test_query_dtypes(self):
+        """
+        Test that the dataframe can be queried for by the datatypes of the columns
+        """
+
+        PolarsFrameData = DataFactory("dataframe.polars")
+        df = self.get_test_dataframe()
+
+        node_1 = PolarsFrameData(df)
+        node_1.store()
+        assert node_1.is_stored
+
+        node_2 = PolarsFrameData(df)
+        node_2.df = node_2.df.drop("bool_col")
+        node_2.store()
+        assert node_2.is_stored
+
+        query = QueryBuilder().append(
+            PolarsFrameData, filters={"attributes.dtypes": {"contains": ["Boolean"]}}
+        )
+
+        assert len(query.all()) == 1
+        assert query.one()[0].uuid == node_1.uuid
+
+    def test_query_version(self):
+        """
+        Test that we can query for nodes by the polars version used to create their files
+        """
+
+        PolarsFrameData = DataFactory("dataframe.polars")
+        df = self.get_test_dataframe()
+
+        node_1 = PolarsFrameData(df)
+        node_1.store()
+        assert node_1.is_stored
+
+        query = QueryBuilder().append(
+            PolarsFrameData, filters={"attributes.polars_version": pl.__version__}
+        )
+
+        assert len(query.all()) == 1
+        assert query.one()[0].uuid == node_1.uuid
