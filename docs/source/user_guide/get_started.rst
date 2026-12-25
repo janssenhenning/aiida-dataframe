@@ -20,7 +20,7 @@ Usage
 The plugin provides three Data plugins :py:class:`~aiida_dataframe.data.dataframe.PandasFrameData`,
 :py:class:`~aiida_dataframe.data.pandas_parquet.PandasParquetFrameData` and
 :py:class:`~aiida_dataframe.data.polars.PolarsFrameData`. These plugins are able to serialize and deserialize
-:py:class:`~pandas.DataFrame` and :py:class:`~polars.DataFrame` objects for the AiiDA database
+:py:class:`~pandas.DataFrame` and :external+polars:doc:`DataFrame <reference/dataframe/index>` objects for the AiiDA database
 (stored in HDF5 or parquet format in the file repository depending on the plugin). The Data plugins are
 found under the entry points `dataframe.frame`, `dataframe.parquet_frame` and `dataframe.polars` respectively.
 
